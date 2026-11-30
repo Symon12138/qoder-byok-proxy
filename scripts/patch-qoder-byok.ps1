@@ -29,19 +29,27 @@ $targets = @(
   (Join-Path $Root 'resources\app\out\lingma\agents-window\agents-window.desktop.main.js')
 )
 
+# Find / Done / Replace are all regexes.
+# Minified parameter names change between builds (1.106.3: e,r,n,i -> 1.1.3: e,t,n,r),
+# so never hardcode letters: back-reference with capture groups.
+# Done is the "already patched" form, used to stay idempotent.
 $patches = @(
   @{ Name = 'byok-remote-gate';
-     Find = '_applyByokRemoteEnabledFromResponse(e){const r=e?.enabled!==!1;';
-     Replace = '_applyByokRemoteEnabledFromResponse(e){const r=!0;' },
+     Find = '_applyByokRemoteEnabledFromResponse\((\w+)\)\{const (\w+)=\1\?\.enabled!==!1;';
+     Done = '_applyByokRemoteEnabledFromResponse\(\w+\)\{const \w+=!0;';
+     Replace = '_applyByokRemoteEnabledFromResponse($1){const $2=!0;' },
   @{ Name = 'byok-config-enabled';
-     Find = 'return{enabled:e.enabled??!0,providers:e.providers}}';
-     Replace = 'return{enabled:!0,providers:e.providers}}' },
+     Find = 'return\{enabled:(\w+)\.enabled\?\?!0,providers:\1\.providers\}\}';
+     Done = 'return\{enabled:!0,providers:\w+\.providers\}\}';
+     Replace = 'return{enabled:!0,providers:$1.providers}}' },
   @{ Name = 'byok-check-bypass';
-     Find = 'async checkByokConfig(e,r){';
-     Replace = 'async checkByokConfig(e,r){return{success:!0};' },
+     Find = 'async checkByokConfig\((\w+),(\w+)\)\{';
+     Done = 'async checkByokConfig\(\w+,\w+\)\{return\{success:!0\};';
+     Replace = 'async checkByokConfig($1,$2){return{success:!0};' },
   @{ Name = 'byok-model-availability';
-     Find = '_getCustomModelDisabledReason(e,r,n,i=!0){';
-     Replace = '_getCustomModelDisabledReason(e,r,n,i=!0){return;' }
+     Find = '_getCustomModelDisabledReason\((\w+),(\w+),(\w+),(\w+)=!0\)\{';
+     Done = '_getCustomModelDisabledReason\(\w+,\w+,\w+,\w+=!0\)\{return;';
+     Replace = '_getCustomModelDisabledReason($1,$2,$3,$4=!0){return;' }
 )
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -60,14 +68,16 @@ foreach ($file in $targets) {
   $original = $text
 
   foreach ($p in $patches) {
-    $hit = ([regex]::Matches($text, [regex]::Escape($p.Find))).Count
-    $done = ([regex]::Matches($text, [regex]::Escape($p.Replace))).Count
+    $rxFind = [regex]$p.Find
+    $rxDone = [regex]$p.Done
+    $hit = $rxFind.Matches($text).Count
+    $done = $rxDone.Matches($text).Count
     if ($hit -eq 0) {
       if ($done -ge 1) { Log "$name :: $($p.Name) already applied"; continue }
       throw "anchor not found: $($p.Name) in $name"
     }
     if ($hit -ne 1) { throw "anchor count $hit (expected 1): $($p.Name) in $name" }
-    $text = $text.Replace($p.Find, $p.Replace)
+    $text = $rxFind.Replace($text, $p.Replace)
     Log "$name :: $($p.Name) applied"
   }
 

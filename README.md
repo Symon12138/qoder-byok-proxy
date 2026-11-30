@@ -67,8 +67,16 @@ qoder-byok-proxy/            ← clone 下来的目录名（本机这份叫 qode
 
 ## 已验证环境
 
-Qoder IDE `1.106.3`（Windows 11）+ Node 24。补丁锚点做过抗变量重命名的加固，
-换版本后先用 `node scripts/experts-patch.js --dry --root "<原始 bundle 所在目录>"` 确认 8 条都还是「待应用」。
+Qoder IDE `1.1.3`（Windows 11）+ Node 24（1.106.3 也验证过）。
+
+补丁锚点全部不依赖压缩变量名：Qoder 升级会重命名函数形参（1.106.3 的 `e,r,n,i` 在 1.1.3 变成
+`e,t,n,r`），所以匹配用捕获组 + 回引，不用写死字母。升级后仍应确认一遍：
+
+```bash
+node scripts/experts-patch.js --dry --root "D:\Qoder IDE"   # 8 条应为 0 处（=已应用）
+```
+
+控制台的补丁状态同样用正则判定，不会因为形参改名把「已应用」显示成「缺失」。
 
 ## 详细文档
 

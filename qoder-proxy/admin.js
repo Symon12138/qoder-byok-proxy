@@ -322,13 +322,18 @@ function patchApplied(id) {
 }
 
 function patchStatus() {
-  const byok = bundleMarkers(bundleWb(), ['_applyByokRemoteEnabledFromResponse(e){const r=!0;', 'checkByokConfig(e,r){return{success:!0};']);
+  // 用正则：压缩产物的形参名随构建变化（1.106.3 是 e,r；1.1.3 变成 e,t），
+  // 写死字母会把「已打补丁」误判成「缺失」。
+  const byok = bundleMarkers(bundleWb(), [
+    /_applyByokRemoteEnabledFromResponse\(\w+\)\{const \w+=!0;/,
+    /checkByokConfig\(\w+,\w+\)\{return\{success:!0\};/,
+  ]);
   // P4 的产物：experts 模式 BYOK 门控被解除（自定义模型改由 Qoder 原生「自定义」分组承载）。
   // 用正则而不是固定字符串：产物里的对象名随构建变化（Q / Y 都见过）。
   const experts = bundleMarkers(bundleAw(), [/useMemo\)\(\(\)=>!1,\[\w+\.userPlan,\w+\.userInfo,\w+\]\)/]);
   const live = bundleMarkers(bundleWb(), ['_lm=this;setInterval']);
   // P12：RepoWiki 商业门控被去掉
-  const repowiki = bundleMarkers(bundleWb(), ['shouldShowCommercialMessage(t,e){return!1;']);
+  const repowiki = bundleMarkers(bundleWb(), [/shouldShowCommercialMessage\(\w+,\w+\)\{return!1;/]);
   // 每条补丁的独立开关（config.json 的 patches 字段；未配置=启用）
   let toggles = {};
   try { toggles = loadConfig().patches || {}; } catch { toggles = {}; }
